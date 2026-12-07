@@ -28,6 +28,12 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
             ("GetTime", "GetTime('${1:key}')", "Value of a Time aspect."),
             ("SetOutput", "SetOutput('${1:key}', ${2:value})", "Write a value to an output key; it flows downstream along the couplings."),
             ("IsActive", "IsActive()", "TRUE when the function's activation profile is met this cycle."),
+            ("GetAgent", "GetAgent()", "Name of the Agent assigned to this function (empty string if unassigned)."),
+            ("GetAgentType", "GetAgentType()", "Type of the Agent assigned to this function (e.g. Human, Technological), or empty string."),
+            ("GetAgentId", "GetAgentId()", "IDNr of the Agent assigned to this function (empty string if unassigned)."),
+            ("GetLevel", "GetLevel()", "Name of the Level assigned to this function (empty string if unassigned)."),
+            ("GetLevelHierarchy", "GetLevelHierarchy()", "Hierarchy number of the Level assigned to this function (-1 if unassigned)."),
+            ("GetLevelId", "GetLevelId()", "IDNr of the Level assigned to this function (empty string if unassigned)."),
             ("API", "API('${1:source}', '${2:path}')", "Live data value from a data source (FMI Setup → Data sources), e.g. API('weather', 'current.temperature_2m')."),
             ("Print", "Print(${1:value})", "Write the arguments, joined, to the FMI log."),
             ("Trace", "Trace(${1:value})", "Same as Print."),
@@ -73,7 +79,16 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
             {
                 if (s.Category == "Builtin")
                 {
-                    items.Add(new(s.Name, "variable", "INT (read-only)", "The current FMI cycle number.", s.Name, false));
+                    var builtinDoc = s.Name.ToUpperInvariant() switch
+                    {
+                        "CYCLE" => "The current FMI cycle number.",
+                        "AGENT" => "Name of the Agent assigned to this function (empty string if unassigned).",
+                        "AGENTTYPE" => "Type of the Agent assigned to this function (empty string if unassigned).",
+                        "LEVEL" => "Name of the Level assigned to this function (empty string if unassigned).",
+                        "LEVELHIERARCHY" => "Hierarchy number of the Level assigned to this function (-1 if unassigned).",
+                        _ => "Built-in read-only value.",
+                    };
+                    items.Add(new(s.Name, "variable", $"{s.DataType} (read-only)", builtinDoc, s.Name, false));
                     continue;
                 }
                 var isAspect = s.Category is "Input" or "Output" or "Precondition" or "Resource" or "Control" or "Time";

@@ -53,6 +53,8 @@ CultureInfo.CurrentUICulture = new CultureInfo("en");
 // Link the scripting engine to the central state after construction (avoids a DI cycle).
 var stateContainer = host.Services.GetRequiredService<StateContainer>();
 stateContainer.Scripting = host.Services.GetRequiredService<FRAMLab.Shared.MainApp.Services.Scripting.ScriptingService>();
+stateContainer.Scripting.AgentsProvider = () => stateContainer.agentList;
+stateContainer.Scripting.LevelsProvider = () => stateContainer.levelList;
 // Connect live data to the state, the equation interpreter and the script engine.
 var fmiData = host.Services.GetRequiredService<FmiDataService>();
 stateContainer.fmiData = fmiData;

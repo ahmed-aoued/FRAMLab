@@ -8,6 +8,9 @@
     ::deep thead .show-properties {
         background-color: rgb(253, 168, 112, 0.75);
     }
+    ::deep thead .show-agentslevels {
+        background-color: rgb(130, 210, 210, 0.75);
+    }
     ::deep thead .show-aspects {
         background-color: rgb(154, 224, 140, 0.75);
     }
@@ -161,6 +164,35 @@
 }
 .show-properties {
     background: rgb(253, 168, 112, 0.35);
+}
+.show-agentslevels {
+    background: rgb(130, 210, 210, 0.35);
+}
+.al-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+    .al-chip:hover {
+        text-decoration: underline;
+    }
+.al-swatch {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+}
+.al-swatch-edge {
+    background: #FFFFFF;
+    border: 2.5px solid #BDBDBD;
+}
+.al-swatch-fill {
+    border: 1px solid rgba(0, 0, 0, 0.2);
 }
 .show-aspects {
     background: rgb(154, 224, 140, 0.35);

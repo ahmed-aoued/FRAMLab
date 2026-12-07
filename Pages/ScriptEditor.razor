@@ -32,6 +32,14 @@
                 <span class="script-ide-title">Script (ST):</span>
                 <span class="script-ide-fnname text-truncate">@TargetFunction.IDName</span>
                 <span class="script-ide-idnr">IDNr @TargetFunction.IDNr</span>
+                @if (AssignedAgent is not null)
+                {
+                    <span class="script-ide-idnr" title="@(string.IsNullOrWhiteSpace(AssignedAgent.AgentType) ? AssignedAgent.Name : $"{AssignedAgent.Name} ({AssignedAgent.AgentType})")">Agent: @AssignedAgent.Name</span>
+                }
+                @if (AssignedLevel is not null)
+                {
+                    <span class="script-ide-idnr" title="@($"Hierarchy {AssignedLevel.Hierarchy}")">Level: @AssignedLevel.Name</span>
+                }
                 <label class="script-ide-enabled">
                     <input type="checkbox" checked="@script.Enabled" @onchange="ToggleEnabled" /> Enabled
                 </label>
@@ -220,6 +228,12 @@
     public string? FunctionId { get; set; }
 
     private Function? TargetFunction { get; set; }
+    private Agent? AssignedAgent => TargetFunction is null || string.IsNullOrWhiteSpace(TargetFunction.AgentId)
+        ? null
+        : stateContainer.agentList.Find(a => a.IDNr == TargetFunction.AgentId);
+    private Level? AssignedLevel => TargetFunction is null || string.IsNullOrWhiteSpace(TargetFunction.LevelId)
+        ? null
+        : stateContainer.levelList.Find(l => l.IDNr == TargetFunction.LevelId);
     private ScriptModel script = new();
     private CodeEditor? editor;
     private bool dirty = false;
@@ -257,6 +271,23 @@
 
                 // reconstruct minimal couplings from the Aspects XML so aspect variables can be derived
                 stateContainer.couplingList = AspectVariable.CouplingsFromXml(stateContainer.projectData_Undo[0]);
+                // load Agents and Levels so GetAgent()/GetLevel()/Agent/Level work in IDE test runs
+                stateContainer.agentList = new List<Agent>();
+                if (stateContainer.projectData_Undo[0].SelectSingleNode("//FM/Agents") is not null)
+                {
+                    foreach (XmlNode agentNode in stateContainer.projectData_Undo[0].SelectNodes("//FM/Agents/Agent")!)
+                    {
+                        stateContainer.agentList.Add(new Agent(agentNode));
+                    }
+                }
+                stateContainer.levelList = new List<Level>();
+                if (stateContainer.projectData_Undo[0].SelectSingleNode("//FM/Levels") is not null)
+                {
+                    foreach (XmlNode levelNode in stateContainer.projectData_Undo[0].SelectNodes("//FM/Levels/Level")!)
+                    {
+                        stateContainer.levelList.Add(new Level(levelNode));
+                    }
+                }
                 // model-wide globals live in the .xfmv, not just in this tab's memory
                 stateContainer.globalScriptVariables = ScriptModel.ReadGlobals(stateContainer.projectData_Undo[0]);
                 SyncGlobalDeclarations();

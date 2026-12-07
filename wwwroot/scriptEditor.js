@@ -67,6 +67,7 @@
             hostFunctions: [
                 "GetInput", "GetPrecondition", "GetResource", "GetControl", "GetTime",
                 "SetOutput", "Cycle", "IsActive", "Print", "Trace", "API",
+                "GetAgent", "GetAgentType", "GetAgentId", "GetLevel", "GetLevelHierarchy", "GetLevelId",
                 "ABS", "SQRT", "SIN", "COS", "TAN", "LN", "EXP", "MIN", "MAX", "LIMIT",
                 "ROUND", "TRUNC"
             ],

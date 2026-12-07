@@ -22,6 +22,10 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
         public List<string> Trace { get; } = new();
         /// <summary>Reads API('source', 'path') live data; null when no data service is connected.</summary>
         public FmiApiReader? Api { get; set; }
+        /// <summary>The Agent assigned to the owning function (if any).</summary>
+        public Agent? Agent { get; set; }
+        /// <summary>The Level assigned to the owning function (if any).</summary>
+        public Level? Level { get; set; }
 
         public ScriptExecutionContext(Function function, int cycle, Dictionary<string, STValue> globals)
         {
@@ -570,6 +574,14 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
                 }
                 return v;
             }
+            // Non-shadowing built-in function metadata (Agent / Level)
+            switch (id.Name.ToUpperInvariant())
+            {
+                case "AGENT": return STValue.FromString(ctx.Agent?.Name ?? "");
+                case "AGENTTYPE": return STValue.FromString(ctx.Agent?.AgentType ?? "");
+                case "LEVEL": return STValue.FromString(ctx.Level?.Name ?? "");
+                case "LEVELHIERARCHY": return STValue.FromInt(ctx.Level is not null ? ctx.Level.Hierarchy : -1);
+            }
             ctx.RuntimeIssues.Add(ScriptDiagnostic.Error($"'{id.Name}' is not declared.", id.Line, id.Column));
             return STValue.Void;
         }
@@ -741,6 +753,12 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
             {
                 case "CYCLE": return STValue.FromInt(ctx.Cycle);
                 case "ISACTIVE": return STValue.FromBool(ctx.Function.isActive());
+                case "GETAGENT": return STValue.FromString(ctx.Agent?.Name ?? "");
+                case "GETAGENTTYPE": return STValue.FromString(ctx.Agent?.AgentType ?? "");
+                case "GETAGENTID": return STValue.FromString(ctx.Agent?.IDNr ?? ctx.Function.AgentId ?? "");
+                case "GETLEVEL": return STValue.FromString(ctx.Level?.Name ?? "");
+                case "GETLEVELHIERARCHY": return STValue.FromInt(ctx.Level is not null ? ctx.Level.Hierarchy : -1);
+                case "GETLEVELID": return STValue.FromString(ctx.Level?.IDNr ?? ctx.Function.LevelId ?? "");
                 case "GETINPUT": return HostGet("I", c);
                 case "GETPRECONDITION": return HostGet("P", c);
                 case "GETRESOURCE": return HostGet("R", c);

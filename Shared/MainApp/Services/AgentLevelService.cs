@@ -35,6 +35,7 @@ namespace FRAMLab.Shared.MainApp.Services
         private Dictionary<string, (string levelId, string agentId)> _lastFunctionAssignments = new();
         private int _lastAgentCount;
         private int _lastLevelCount;
+        private string _lastLayoutSignature = string.Empty;
 
         public AgentLevelService(IConfiguration renderConfig)
         {
@@ -56,9 +57,11 @@ namespace FRAMLab.Shared.MainApp.Services
             var state = EnsureState();
             if (!state.AgentsLevelsViewActive) return false;
 
+            var currentSignature = BuildLayoutSignature(state);
             bool changed = state.functionList.Count != _lastFunctionAssignments.Count ||
                            state.agentList.Count != _lastAgentCount ||
-                           state.levelList.Count != _lastLevelCount;
+                           state.levelList.Count != _lastLevelCount ||
+                           !string.Equals(currentSignature, _lastLayoutSignature, StringComparison.Ordinal);
 
             if (!changed)
             {
@@ -80,6 +83,13 @@ namespace FRAMLab.Shared.MainApp.Services
                 return true;
             }
             return false;
+        }
+
+        private static string BuildLayoutSignature(StateContainer state)
+        {
+            var agents = string.Join("|", state.agentList.Select(a => $"{a.IDNr}:{a.Name}:{a.Color}"));
+            var levels = string.Join("|", state.GetOrderedLevels().Select(l => $"{l.IDNr}:{l.Name}:{l.Hierarchy}:{l.Color}"));
+            return $"{agents}||{levels}";
         }
 
         public void RefreshAgentsLevelsLayout()
@@ -372,27 +382,35 @@ namespace FRAMLab.Shared.MainApp.Services
             _lastFunctionAssignments.Clear();
             _lastAgentCount = state.agentList.Count;
             _lastLevelCount = state.levelList.Count;
+            _lastLayoutSignature = BuildLayoutSignature(state);
 
             var levelLookup = state.levelList.ToDictionary(l => l.IDNr);
             var agentLookup = state.agentList.ToDictionary(a => a.IDNr);
+            var orderedLevels = state.GetOrderedLevels();
+            var levelOrderIndex = orderedLevels
+                .Select((level, index) => (level.IDNr, index))
+                .ToDictionary(x => x.IDNr, x => x.index);
+            var agentOrderIndex = state.agentList
+                .Select((agent, index) => (agent.IDNr, index))
+                .ToDictionary(x => x.IDNr, x => x.index);
 
             var hasFunctionsWithoutLevel = state.functionList.Any(fn => string.IsNullOrWhiteSpace(GetPrimaryLevelKey(fn, levelLookup)));
             var hasFunctionsWithoutAgent = state.functionList.Any(fn => string.IsNullOrWhiteSpace(GetPrimaryAgentKey(fn, agentLookup)));
 
-            var levelKeys = BuildOrderedLevelKeys(levelLookup, hasFunctionsWithoutLevel);
+            var levelKeys = BuildOrderedLevelKeys(orderedLevels, hasFunctionsWithoutLevel);
             if (levelKeys.Count == 0)
             {
                 levelKeys.Add(string.Empty);
             }
-            var agentKeys = BuildOrderedAgentKeys(agentLookup, hasFunctionsWithoutAgent);
+            var agentKeys = BuildOrderedAgentKeys(state.agentList, hasFunctionsWithoutAgent);
             if (agentKeys.Count == 0)
             {
                 agentKeys.Add(string.Empty);
             }
 
             var orderedFunctions = state.functionList
-                .OrderBy(fn => GetLevelSortTuple(fn, levelLookup))
-                .ThenBy(fn => GetAgentSortTuple(fn, agentLookup))
+                .OrderBy(fn => GetLevelSortIndex(fn, levelOrderIndex))
+                .ThenBy(fn => GetAgentSortIndex(fn, agentOrderIndex))
                 .ThenBy(fn => fn.IDName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(fn => fn.IDNr, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -438,6 +456,7 @@ namespace FRAMLab.Shared.MainApp.Services
                 var levelId = levelKeys[rowIndex];
                 levelLookup.TryGetValue(levelId, out var level);
                 var levelName = ResolveLevelName(levelId, level);
+                var hasLevelColor = HasColor(level?.Color);
                 var fillColor = ResolveLevelColor(level);
                 var y = DefaultTablePadding + DefaultColumnHeaderHeight + rowIndex * TableCellHeight;
                 var labelY = y + TableCellHeight / 2;
@@ -448,7 +467,8 @@ namespace FRAMLab.Shared.MainApp.Services
                     labelY,
                     agentKeys.Count * TableCellWidth,
                     TableCellHeight,
-                    fillColor));
+                    fillColor,
+                    hasLevelColor));
             }
 
             for (var columnIndex = 0; columnIndex < agentKeys.Count; columnIndex++)
@@ -456,6 +476,8 @@ namespace FRAMLab.Shared.MainApp.Services
                 var agentId = agentKeys[columnIndex];
                 agentLookup.TryGetValue(agentId, out var agent);
                 var agentName = ResolveAgentName(agentId, agent);
+                var hasAgentColor = HasColor(agent?.Color);
+                var strokeColor = ResolveAgentColor(agent);
                 var x = DefaultTablePadding + DefaultRowHeaderWidth + columnIndex * TableCellWidth;
                 var labelX = x + TableCellWidth / 2;
                 var labelY = DefaultTablePadding + DefaultColumnHeaderHeight / 2;
@@ -465,7 +487,9 @@ namespace FRAMLab.Shared.MainApp.Services
                     labelX,
                     labelY,
                     TableCellWidth,
-                    TableCellHeight));
+                    TableCellHeight,
+                    strokeColor,
+                    hasAgentColor));
             }
 
             for (var rowIndex = 0; rowIndex < levelKeys.Count; rowIndex++)
@@ -476,7 +500,12 @@ namespace FRAMLab.Shared.MainApp.Services
                     var agentId = agentKeys[columnIndex];
                     var x = DefaultTablePadding + DefaultRowHeaderWidth + columnIndex * TableCellWidth;
                     var y = DefaultTablePadding + DefaultColumnHeaderHeight + rowIndex * TableCellHeight;
-                    var fillColor = ResolveLevelColor(levelLookup.GetValueOrDefault(levelId));
+                    var level = levelLookup.GetValueOrDefault(levelId);
+                    var agent = agentLookup.GetValueOrDefault(agentId);
+                    var hasLevelColor = HasColor(level?.Color);
+                    var hasAgentColor = HasColor(agent?.Color);
+                    var fillColor = ResolveLevelColor(level);
+                    var strokeColor = ResolveAgentColor(agent);
                     var shouldMeasure = levelId == _measurementLevelId && agentId == _measurementAgentId;
                     _tableCells.Add(new TableCellLayout(
                         levelId,
@@ -486,7 +515,10 @@ namespace FRAMLab.Shared.MainApp.Services
                         TableCellWidth,
                         TableCellHeight,
                         fillColor,
-                        shouldMeasure));
+                        strokeColor,
+                        shouldMeasure,
+                        hasLevelColor,
+                        hasAgentColor));
                     if (!_tableCellFunctions.ContainsKey((levelId, agentId)))
                     {
                         _tableCellFunctions[(levelId, agentId)] = new List<Function>();
@@ -532,11 +564,9 @@ namespace FRAMLab.Shared.MainApp.Services
             }
         }
 
-        private List<string> BuildOrderedLevelKeys(IReadOnlyDictionary<string, Level> levelLookup, bool includeUnassigned)
+        private List<string> BuildOrderedLevelKeys(IReadOnlyList<Level> orderedLevels, bool includeUnassigned)
         {
-            var ordered = levelLookup.Values
-                .OrderBy(l => l.Hierarchy)
-                .ThenBy(l => l.Name, StringComparer.OrdinalIgnoreCase)
+            var ordered = orderedLevels
                 .Select(l => l.IDNr)
                 .Where(id => !string.IsNullOrEmpty(id))
                 .ToList();
@@ -547,10 +577,9 @@ namespace FRAMLab.Shared.MainApp.Services
             return ordered.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        private List<string> BuildOrderedAgentKeys(IReadOnlyDictionary<string, Agent> agentLookup, bool includeUnassigned)
+        private List<string> BuildOrderedAgentKeys(IReadOnlyList<Agent> orderedAgents, bool includeUnassigned)
         {
-            var ordered = agentLookup.Values
-                .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            var ordered = orderedAgents
                 .Select(a => a.IDNr)
                 .Where(id => !string.IsNullOrEmpty(id))
                 .ToList();
@@ -561,22 +590,22 @@ namespace FRAMLab.Shared.MainApp.Services
             return ordered.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        private (int hierarchy, string name) GetLevelSortTuple(Function fn, IReadOnlyDictionary<string, Level> levelLookup)
+        private static int GetLevelSortIndex(Function fn, IReadOnlyDictionary<string, int> levelOrderIndex)
         {
-            if (!string.IsNullOrEmpty(fn.LevelId) && levelLookup.TryGetValue(fn.LevelId, out var level))
+            if (!string.IsNullOrEmpty(fn.LevelId) && levelOrderIndex.TryGetValue(fn.LevelId, out var idx))
             {
-                return (level.Hierarchy, level.Name ?? string.Empty);
+                return idx;
             }
-            return (int.MaxValue, string.Empty);
+            return int.MaxValue;
         }
 
-        private string GetAgentSortTuple(Function fn, IReadOnlyDictionary<string, Agent> agentLookup)
+        private static int GetAgentSortIndex(Function fn, IReadOnlyDictionary<string, int> agentOrderIndex)
         {
-            if (!string.IsNullOrEmpty(fn.AgentId) && agentLookup.TryGetValue(fn.AgentId, out var agent))
+            if (!string.IsNullOrEmpty(fn.AgentId) && agentOrderIndex.TryGetValue(fn.AgentId, out var idx))
             {
-                return agent.Name ?? string.Empty;
+                return idx;
             }
-            return "\uffff";
+            return int.MaxValue;
         }
 
         private string GetPrimaryLevelKey(Function function, IReadOnlyDictionary<string, Level> levelLookup)
@@ -625,6 +654,9 @@ namespace FRAMLab.Shared.MainApp.Services
             return agent?.Name ?? agentId;
         }
 
+        private static bool HasColor(string? color)
+            => !string.IsNullOrWhiteSpace(color);
+
         private string ResolveLevelColor(Level? level)
         {
             if (level is null || string.IsNullOrWhiteSpace(level.Color))
@@ -632,6 +664,15 @@ namespace FRAMLab.Shared.MainApp.Services
                 return "#F3F3F3";
             }
             return level.Color;
+        }
+
+        private string ResolveAgentColor(Agent? agent)
+        {
+            if (agent is null || string.IsNullOrWhiteSpace(agent.Color))
+            {
+                return "#BDBDBD";
+            }
+            return agent.Color;
         }
 
         private void ComputeTableCellDimensions(int maxFunctionsInCell)

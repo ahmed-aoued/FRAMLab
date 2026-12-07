@@ -17,7 +17,8 @@
                   y="@(row.LabelY - row.Height / 2)"
                   width="@agentLevelService.RowHeaderWidth"
                   height="@row.Height"
-                  fill="#FFFFFF"
+                  fill="@row.FillColor"
+                  fill-opacity="@(row.HasLevelColor ? "0.35" : "0.14")"
                   stroke="#DADADA" />
             <foreignObject x="@agentLevelService.TablePadding"
                            y="@(row.LabelY - row.Height / 2)"
@@ -35,7 +36,8 @@
                   width="@column.Width"
                   height="@agentLevelService.ColumnHeaderHeight"
                   fill="#FFFFFF"
-                  stroke="#DADADA" />
+                  stroke="@column.StrokeColor"
+                  stroke-width="@(column.HasAgentColor ? "4" : "1.5")" />
             <foreignObject x="@(column.LabelX - column.Width / 2)"
                            y="@agentLevelService.TablePadding"
                            width="@column.Width"

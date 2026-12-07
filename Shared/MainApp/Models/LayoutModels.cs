@@ -75,7 +75,8 @@ namespace FRAMLab.Shared.MainApp.Models
         double LabelY,
         double Width,
         double Height,
-        string FillColor);
+        string FillColor,
+        bool HasLevelColor = false);
 
     public record TableColumnLayout(
         string AgentId,
@@ -83,7 +84,9 @@ namespace FRAMLab.Shared.MainApp.Models
         double LabelX,
         double LabelY,
         double Width,
-        double Height);
+        double Height,
+        string StrokeColor = "#BDBDBD",
+        bool HasAgentColor = false);
 
     public record TableCellLayout(
         string LevelId,
@@ -93,7 +96,10 @@ namespace FRAMLab.Shared.MainApp.Models
         double Width,
         double Height,
         string FillColor,
-        bool ShouldMeasure);
+        string StrokeColor,
+        bool ShouldMeasure,
+        bool HasLevelColor = false,
+        bool HasAgentColor = false);
 
     public record TableCellMeasurement(string LevelId, string AgentId, double Width, double Height);
 }

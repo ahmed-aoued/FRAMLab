@@ -64,7 +64,7 @@
                 <MudSelect T="string" Value="@(stateContainer.selectedFunction!.LevelId)" ValueChanged="OnLevelChanged"
                            Label="@L("LEVEL", "Level")" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
                            Clearable="true" Class="sb-field" tabindex="34">
-                    @foreach (var level in stateContainer.levelList.OrderBy(l => l.Hierarchy).ThenBy(l => l.Name))
+                    @foreach (var level in stateContainer.GetOrderedLevels())
                     {
                         <MudSelectItem T="string" Value="@level.IDNr">@level.Name</MudSelectItem>
                     }

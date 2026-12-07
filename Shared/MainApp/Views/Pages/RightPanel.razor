@@ -19,21 +19,64 @@
             }
             @foreach (var agent in stateContainer.agentList)
             {
-                <div class="right-sidebar-row">
+                var isEditing = editingAgentId == agent.IDNr;
+                var rowClass = "right-sidebar-row rp-draggable-row";
+                if (draggingKind == "agent" && draggingId == agent.IDNr) rowClass += " rp-dragging";
+                if (draggingKind == "agent" && dragOverId == agent.IDNr && draggingId != agent.IDNr) rowClass += " rp-drag-over";
+                <div @key="@("agent-" + agent.IDNr)"
+                     class="@rowClass"
+                     draggable="@(isEditing ? "false" : "true")"
+                     @ondragstart="@(() => OnDragStart("agent", agent.IDNr))"
+                     @ondragover="@(() => OnDragOver("agent", agent.IDNr))"
+                     @ondragover:preventDefault="true"
+                     @ondragleave="@(() => OnDragLeave("agent", agent.IDNr))"
+                     @ondrop="@(() => OnAgentDrop(agent.IDNr))"
+                     @ondrop:preventDefault="true"
+                     @ondragend="ClearDragState">
+                    <span class="rp-drag-handle" title="@L("DRAG_REORDER", "Drag to reorder")" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
+                    </span>
                     <input type="color"
                            class="entity-color-input"
                            title="@L("AGENT_COLOR", "Agent color")"
                            value="@ColorValue(agent.Color)"
                            @onchange="@((e) => ChangeAgentColor(agent, e))" />
-                    <div class="right-sidebar-row-text">
-                        <span class="text-truncate">@agent.Name</span>
-                        @if (!string.IsNullOrWhiteSpace(agent.AgentType))
-                        {
-                            <small class="text-muted">@agent.AgentType</small>
-                        }
-                    </div>
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Class="rp-delete"
-                                   title="@L("DELETE_AGENT", "Delete agent")" OnClick="@(() => DeleteAgent(agent))" aria-label="@L("DELETE_AGENT", "Delete agent")" />
+                    @if (isEditing)
+                    {
+                        <div class="right-sidebar-row-text">
+                            <input type="text"
+                                   class="rp-inline-edit"
+                                   value="@editingAgentName"
+                                   @oninput="@((e) => editingAgentName = e.Value?.ToString() ?? "")"
+                                   @onkeydown="@((e) => OnAgentEditKeyDown(agent, e))"
+                                   @onkeydown:stopPropagation="true"
+                                   @onkeyup:stopPropagation="true"
+                                   aria-label="@L("AGENT_NAME", "Agent name")" />
+                        </div>
+                        <div class="rp-row-actions">
+                            <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="rp-action-btn"
+                                           Disabled="@(string.IsNullOrWhiteSpace(editingAgentName))"
+                                           title="@L("APPLY", "Apply")" OnClick="@(() => SaveAgentRename(agent))" aria-label="@L("APPLY", "Apply")" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Class="rp-action-btn"
+                                           title="@L("CANCEL", "Cancel")" OnClick="CancelEdit" aria-label="@L("CANCEL", "Cancel")" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="right-sidebar-row-text">
+                            <span class="text-truncate" title="@agent.Name">@agent.Name</span>
+                            @if (!string.IsNullOrWhiteSpace(agent.AgentType))
+                            {
+                                <small class="text-muted text-truncate">@agent.AgentType</small>
+                            }
+                        </div>
+                        <div class="rp-row-actions">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" Class="rp-action-btn rp-edit"
+                                           title="@L("RENAME_AGENT", "Rename agent")" OnClick="@(() => StartEditAgent(agent))" aria-label="@L("RENAME_AGENT", "Rename agent")" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Class="rp-action-btn rp-delete"
+                                           title="@L("DELETE_AGENT", "Delete agent")" OnClick="@(() => DeleteAgent(agent))" aria-label="@L("DELETE_AGENT", "Delete agent")" />
+                        </div>
+                    }
                 </div>
             }
             <MudTextField T="string" @bind-Value="newAgentName" Label="@L("AGENT_NAME", "Agent name")"
@@ -44,26 +87,69 @@
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" FullWidth="true" Class="mt-2" DropShadow="false"
                        Disabled="@(string.IsNullOrWhiteSpace(newAgentName))" OnClick=AddAgent>@L("ADD_AGENT", "Add agent")</MudButton>
 
-            
+
             <div class="sb-title rp-section">@L("LEVELS", "Levels")</div>
             @if (stateContainer.levelList.Count == 0)
             {
                 <MudText Typo="Typo.caption" Class="d-block mt-1 mb-2" Style="color:var(--muted)">@L("NO_LEVELS", "No levels created.")</MudText>
             }
-            @foreach (var level in stateContainer.levelList.OrderBy(l => l.Hierarchy).ThenBy(l => l.Name))
+            @foreach (var level in stateContainer.GetOrderedLevels())
             {
-                <div class="right-sidebar-row">
+                var isEditing = editingLevelId == level.IDNr;
+                var rowClass = "right-sidebar-row rp-draggable-row";
+                if (draggingKind == "level" && draggingId == level.IDNr) rowClass += " rp-dragging";
+                if (draggingKind == "level" && dragOverId == level.IDNr && draggingId != level.IDNr) rowClass += " rp-drag-over";
+                <div @key="@("level-" + level.IDNr)"
+                     class="@rowClass"
+                     draggable="@(isEditing ? "false" : "true")"
+                     @ondragstart="@(() => OnDragStart("level", level.IDNr))"
+                     @ondragover="@(() => OnDragOver("level", level.IDNr))"
+                     @ondragover:preventDefault="true"
+                     @ondragleave="@(() => OnDragLeave("level", level.IDNr))"
+                     @ondrop="@(() => OnLevelDrop(level.IDNr))"
+                     @ondrop:preventDefault="true"
+                     @ondragend="ClearDragState">
+                    <span class="rp-drag-handle" title="@L("DRAG_REORDER", "Drag to reorder")" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
+                    </span>
                     <input type="color"
                            class="entity-color-input"
                            title="@L("LEVEL_COLOR", "Level color")"
                            value="@ColorValue(level.Color)"
                            @onchange="@((e) => ChangeLevelColor(level, e))" />
-                    <div class="right-sidebar-row-text">
-                        <span class="text-truncate">@level.Name</span>
-                        <small class="text-muted">@L("HIERARCHY", "Hierarchy") @level.Hierarchy</small>
-                    </div>
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Class="rp-delete"
-                                   title="@L("DELETE_LEVEL", "Delete level")" OnClick="@(() => DeleteLevel(level))" aria-label="@L("DELETE_LEVEL", "Delete level")" />
+                    @if (isEditing)
+                    {
+                        <div class="right-sidebar-row-text">
+                            <input type="text"
+                                   class="rp-inline-edit"
+                                   value="@editingLevelName"
+                                   @oninput="@((e) => editingLevelName = e.Value?.ToString() ?? "")"
+                                   @onkeydown="@((e) => OnLevelEditKeyDown(level, e))"
+                                   @onkeydown:stopPropagation="true"
+                                   @onkeyup:stopPropagation="true"
+                                   aria-label="@L("LEVEL_NAME", "Level name")" />
+                        </div>
+                        <div class="rp-row-actions">
+                            <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="rp-action-btn"
+                                           Disabled="@(string.IsNullOrWhiteSpace(editingLevelName))"
+                                           title="@L("APPLY", "Apply")" OnClick="@(() => SaveLevelRename(level))" aria-label="@L("APPLY", "Apply")" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Class="rp-action-btn"
+                                           title="@L("CANCEL", "Cancel")" OnClick="CancelEdit" aria-label="@L("CANCEL", "Cancel")" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="right-sidebar-row-text">
+                            <span class="text-truncate" title="@level.Name">@level.Name</span>
+                            <small class="text-muted">@L("HIERARCHY", "Hierarchy") @level.Hierarchy</small>
+                        </div>
+                        <div class="rp-row-actions">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" Class="rp-action-btn rp-edit"
+                                           title="@L("RENAME_LEVEL", "Rename level")" OnClick="@(() => StartEditLevel(level))" aria-label="@L("RENAME_LEVEL", "Rename level")" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Class="rp-action-btn rp-delete"
+                                           title="@L("DELETE_LEVEL", "Delete level")" OnClick="@(() => DeleteLevel(level))" aria-label="@L("DELETE_LEVEL", "Delete level")" />
+                        </div>
+                    }
                 </div>
             }
             <MudTextField T="string" @bind-Value="newLevelName" Label="@L("LEVEL_NAME", "Level name")"
@@ -89,10 +175,28 @@
 
     private string newAgentName = "";
     private string newAgentType = "";
-    private string newAgentColor = "#F3F3F3";
+    private string newAgentColor = "#3A7BD5";
     private string newLevelName = "";
     private int newLevelHierarchy = 0;
-    private string newLevelColor = "#F3F3F3";
+    private string newLevelColor = "#D5F5E3";
+
+    private string? editingAgentId;
+    private string editingAgentName = "";
+    private string? editingLevelId;
+    private string editingLevelName = "";
+
+    private string? draggingKind;
+    private string? draggingId;
+    private string? dragOverId;
+
+    protected override void OnInitialized()
+    {
+        newLevelHierarchy = NextLevelHierarchy();
+    }
+
+    private int NextLevelHierarchy() => stateContainer.levelList.Count == 0
+        ? 0
+        : stateContainer.levelList.Max(l => l.Hierarchy) + 1;
 
     private string PanelTitle() => stateContainer.rightPanel switch
     {
@@ -108,8 +212,110 @@
 
     private void Close()
     {
+        CancelEdit();
+        ClearDragState();
         stateContainer.rightPanel = "";
         refreshParent.InvokeAsync();
+    }
+
+    private void StartEditAgent(Agent agent)
+    {
+        editingLevelId = null;
+        editingLevelName = "";
+        editingAgentId = agent.IDNr;
+        editingAgentName = agent.Name;
+    }
+
+    private void StartEditLevel(Level level)
+    {
+        editingAgentId = null;
+        editingAgentName = "";
+        editingLevelId = level.IDNr;
+        editingLevelName = level.Name;
+    }
+
+    private void CancelEdit()
+    {
+        editingAgentId = null;
+        editingAgentName = "";
+        editingLevelId = null;
+        editingLevelName = "";
+    }
+
+    private void SaveAgentRename(Agent agent)
+    {
+        if (string.IsNullOrWhiteSpace(editingAgentName)) return;
+        stateContainer.RenameAgent(agent, editingAgentName);
+        CancelEdit();
+        refreshParent.InvokeAsync();
+    }
+
+    private void SaveLevelRename(Level level)
+    {
+        if (string.IsNullOrWhiteSpace(editingLevelName)) return;
+        stateContainer.RenameLevel(level, editingLevelName);
+        CancelEdit();
+        refreshParent.InvokeAsync();
+    }
+
+    private void OnAgentEditKeyDown(Agent agent, KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") SaveAgentRename(agent);
+        else if (e.Key == "Escape") CancelEdit();
+    }
+
+    private void OnLevelEditKeyDown(Level level, KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") SaveLevelRename(level);
+        else if (e.Key == "Escape") CancelEdit();
+    }
+
+    private void OnDragStart(string kind, string id)
+    {
+        draggingKind = kind;
+        draggingId = id;
+        dragOverId = null;
+    }
+
+    private void OnDragOver(string kind, string targetId)
+    {
+        if (draggingKind != kind || draggingId == targetId) return;
+        dragOverId = targetId;
+    }
+
+    private void OnDragLeave(string kind, string targetId)
+    {
+        if (draggingKind == kind && dragOverId == targetId)
+        {
+            dragOverId = null;
+        }
+    }
+
+    private void OnAgentDrop(string targetAgentId)
+    {
+        if (draggingKind == "agent" && !string.IsNullOrEmpty(draggingId) && draggingId != targetAgentId)
+        {
+            stateContainer.ReorderAgents(draggingId, targetAgentId);
+            refreshParent.InvokeAsync();
+        }
+        ClearDragState();
+    }
+
+    private void OnLevelDrop(string targetLevelId)
+    {
+        if (draggingKind == "level" && !string.IsNullOrEmpty(draggingId) && draggingId != targetLevelId)
+        {
+            stateContainer.ReorderLevels(draggingId, targetLevelId);
+            refreshParent.InvokeAsync();
+        }
+        ClearDragState();
+    }
+
+    private void ClearDragState()
+    {
+        draggingKind = null;
+        draggingId = null;
+        dragOverId = null;
     }
 
     private void AddAgent()
@@ -118,12 +324,13 @@
         stateContainer.CreateAgent(newAgentName.Trim(), newAgentType.Trim(), newAgentColor);
         newAgentName = "";
         newAgentType = "";
-        newAgentColor = "#F3F3F3";
+        newAgentColor = "#3A7BD5";
         refreshParent.InvokeAsync();
     }
 
     private void DeleteAgent(Agent agent)
     {
+        if (editingAgentId == agent.IDNr) CancelEdit();
         stateContainer.RemoveAgent(agent.IDNr);
         refreshParent.InvokeAsync();
     }
@@ -133,14 +340,16 @@
         if (string.IsNullOrWhiteSpace(newLevelName)) return;
         stateContainer.CreateLevel(newLevelName.Trim(), newLevelHierarchy, newLevelColor);
         newLevelName = "";
-        newLevelHierarchy = 0;
-        newLevelColor = "#F3F3F3";
+        newLevelHierarchy = NextLevelHierarchy();
+        newLevelColor = "#D5F5E3";
         refreshParent.InvokeAsync();
     }
 
     private void DeleteLevel(Level level)
     {
+        if (editingLevelId == level.IDNr) CancelEdit();
         stateContainer.RemoveLevel(level.IDNr);
+        newLevelHierarchy = NextLevelHierarchy();
         refreshParent.InvokeAsync();
     }
 

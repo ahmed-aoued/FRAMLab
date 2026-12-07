@@ -14,7 +14,8 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
         private static readonly HashSet<string> hostFunctions = new(System.StringComparer.OrdinalIgnoreCase)
         {
             "GetInput", "GetPrecondition", "GetResource", "GetControl", "GetTime",
-            "SetOutput", "Cycle", "IsActive", "Print", "Trace", "API"
+            "SetOutput", "Cycle", "IsActive", "Print", "Trace", "API",
+            "GetAgent", "GetAgentType", "GetAgentId", "GetLevel", "GetLevelHierarchy", "GetLevelId"
         };
         private static readonly HashSet<string> builtinFunctions = new(System.StringComparer.OrdinalIgnoreCase)
         {
@@ -581,7 +582,8 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
             CallExpr c => c.FunctionName.ToUpperInvariant() switch
             {
                 "ISACTIVE" => "BOOL",
-                "CYCLE" => "INT",
+                "CYCLE" or "GETLEVELHIERARCHY" => "INT",
+                "GETAGENT" or "GETAGENTTYPE" or "GETAGENTID" or "GETLEVEL" or "GETLEVELID" => "STRING",
                 "ABS" or "SQRT" or "SIN" or "COS" or "TAN" or "LN" or "EXP" => "REAL",
                 "ROUND" or "TRUNC" => "INT",
                 "MIN" or "MAX" or "LIMIT" => "REAL",

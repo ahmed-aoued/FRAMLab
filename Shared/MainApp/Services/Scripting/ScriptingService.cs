@@ -72,13 +72,35 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
                 var writable = av.Category == AspectCategory.Output;
                 symbols.Add(new Symbol(av.Identifier, av.Type?.ToString() ?? "ANY", isWritable: writable, av.Category.ToString()));
             }
-            // built-in read-only cycle variable
+            // built-in read-only variables (added only when not shadowed by a user declaration)
             symbols.Add(new Symbol("Cycle", "INT", isWritable: false, "Builtin"));
+            if (!symbols.Contains("Agent")) symbols.Add(new Symbol("Agent", "STRING", isWritable: false, "Builtin"));
+            if (!symbols.Contains("AgentType")) symbols.Add(new Symbol("AgentType", "STRING", isWritable: false, "Builtin"));
+            if (!symbols.Contains("Level")) symbols.Add(new Symbol("Level", "STRING", isWritable: false, "Builtin"));
+            if (!symbols.Contains("LevelHierarchy")) symbols.Add(new Symbol("LevelHierarchy", "INT", isWritable: false, "Builtin"));
             return symbols;
         }
 
         /// <summary>Live data for API('source', 'path'); set from Program.cs.</summary>
         public FmiDataService? Data { get; set; }
+
+        /// <summary>Model agents for GetAgent()/Agent; set from Program.cs.</summary>
+        public System.Func<IReadOnlyList<Agent>>? AgentsProvider { get; set; }
+
+        /// <summary>Model levels for GetLevel()/Level; set from Program.cs.</summary>
+        public System.Func<IReadOnlyList<Level>>? LevelsProvider { get; set; }
+
+        private Agent? ResolveAgent(Function fn)
+        {
+            if (string.IsNullOrWhiteSpace(fn.AgentId) || AgentsProvider is null) return null;
+            return AgentsProvider().FirstOrDefault(a => a.IDNr == fn.AgentId);
+        }
+
+        private Level? ResolveLevel(Function fn)
+        {
+            if (string.IsNullOrWhiteSpace(fn.LevelId) || LevelsProvider is null) return null;
+            return LevelsProvider().FirstOrDefault(l => l.IDNr == fn.LevelId);
+        }
 
         private FmiApiReader? ApiReaderFor(Function fn)
         {
@@ -146,7 +168,12 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
                 }
             }
 
-            var ctx = new ScriptExecutionContext(fn, cycle, globalStore) { Api = ApiReaderFor(fn) };
+            var ctx = new ScriptExecutionContext(fn, cycle, globalStore)
+            {
+                Api = ApiReaderFor(fn),
+                Agent = ResolveAgent(fn),
+                Level = ResolveLevel(fn),
+            };
             ctx.DeclaredVariables = fn.Script.Variables
                 .Concat(GlobalVariableDeclarations)
                 .Where(v => !string.IsNullOrWhiteSpace(v.Name))
@@ -200,6 +227,8 @@ namespace FRAMLab.Shared.MainApp.Services.Scripting
             var ctx = new ScriptExecutionContext(fn, cycle, globals)
             {
                 Api = ApiReaderFor(fn),
+                Agent = ResolveAgent(fn),
+                Level = ResolveLevel(fn),
                 DeclaredVariables = fn.Script.Variables.Concat(GlobalVariableDeclarations)
                     .Where(v => !string.IsNullOrWhiteSpace(v.Name)).ToList()
             };

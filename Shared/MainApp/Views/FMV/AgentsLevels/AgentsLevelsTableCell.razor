@@ -3,17 +3,17 @@
 @inject SvgUtilsInterop svgUtils
 
 <g class="agents-levels-cell">
-    <rect x="@Format(Cell.X)"
-          y="@Format(Cell.Y)"
-          width="@Format(Cell.Width)"
-          height="@Format(Cell.Height)"
+    <rect x="@Format(Cell.X + 3.5)"
+          y="@Format(Cell.Y + 3.5)"
+          width="@Format(Math.Max(0, Cell.Width - 7))"
+          height="@Format(Math.Max(0, Cell.Height - 7))"
           rx="12"
           ry="12"
           fill="@Cell.FillColor"
-          fill-opacity="0.12"
-          stroke="@Cell.FillColor"
-          stroke-opacity="0.55"
-          stroke-width="2"
+          fill-opacity="@(Cell.HasLevelColor ? "0.35" : "0.14")"
+          stroke="@Cell.StrokeColor"
+          stroke-opacity="@(Cell.HasAgentColor ? "0.95" : "0.6")"
+          stroke-width="@(Cell.HasAgentColor ? "6" : "3.5")"
           @ref="cellRef" />
     <FunctionDisplay Functions="Functions" refreshParent="refreshParent" />
 </g>

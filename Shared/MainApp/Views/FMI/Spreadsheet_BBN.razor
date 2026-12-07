@@ -15,6 +15,7 @@
     <div class="d-inline-flex align-items-center mb-2">
         @Loc["S_SHOW"]:
         <label class="show-properties"><input id="showPropertiesBbn" name="showPropertiesBbn" type="checkbox" @bind="stateContainer.showProperties" /> @Loc["S_PROPERTIES"]</label>
+        <label class="show-agentslevels"><input id="showAgentsLevelsBbn" name="showAgentsLevelsBbn" type="checkbox" @bind="stateContainer.showAgentsLevels" /> Agents &amp; Levels</label>
         <label class="show-aspects"><input id="showAspectsBbn" name="showAspectsBbn" type="checkbox" @bind="stateContainer.showAspects" /> @Loc["S_ASPECTS"]</label>
         <label class="show-fmiprofile"><input id="showFMIProfileBbn" name="showFMIProfileBbn" type="checkbox" @bind="stateContainer.showFMIProfile" /> @Loc["FMI_PROFILE_SHORT"]</label>
         <label class="show-metadata"><input id="showMetadataBbn" name="showMetadataBbn" type="checkbox" @bind="stateContainer.showMetadata" /> Metadata</label>
@@ -46,6 +47,27 @@
             </TemplateColumn>
             <PropertyColumn Title=@Loc["FN_ORPHAN"] Class="show-properties" Property="@(fn => Convert.ToString(fn.orphans,2))" Sortable="true" />
             <PropertyColumn Title=@Loc["FN_INPUT"] Class="show-properties" Property="@(fn => fn.isInput)" Sortable="true" />
+        }
+        @if (stateContainer.showAgentsLevels)
+        {
+            <TemplateColumn Title="Agent" Class="show-agentslevels" SortBy="@sortByAgent">
+                @{
+                    var agent = ResolveAgent(context.AgentId);
+                }
+                @if (agent is not null)
+                {
+                    <a @onclick="@(() => selectAgent(agent.IDNr))">@agent.Name</a>
+                }
+            </TemplateColumn>
+            <TemplateColumn Title="Level" Class="show-agentslevels" SortBy="@sortByLevel">
+                @{
+                    var level = ResolveLevel(context.LevelId);
+                }
+                @if (level is not null)
+                {
+                    <a @onclick="@(() => selectLevel(level.IDNr))">@level.Name</a>
+                }
+            </TemplateColumn>
         }
         @if (stateContainer.showAspects)
         {
@@ -149,6 +171,40 @@
     string? aspectFilter;
     [Parameter]
     public EventCallback refreshParent { get; set; }
+
+    private GridSort<Function> sortByAgent = default!;
+    private GridSort<Function> sortByLevel = default!;
+
+    protected override void OnInitialized()
+    {
+        sortByAgent = GridSort<Function>
+            .ByAscending(fn => GetAgentSortIndex(fn))
+            .ThenAscending(fn => fn.IDName);
+        sortByLevel = GridSort<Function>
+            .ByAscending(fn => GetLevelSortIndex(fn))
+            .ThenAscending(fn => fn.IDName);
+    }
+
+    private Agent? ResolveAgent(string? agentId) =>
+        string.IsNullOrWhiteSpace(agentId) ? null : stateContainer.agentList.Find(a => a.IDNr == agentId);
+
+    private Level? ResolveLevel(string? levelId) =>
+        string.IsNullOrWhiteSpace(levelId) ? null : stateContainer.levelList.Find(l => l.IDNr == levelId);
+
+    private int GetAgentSortIndex(Function fn)
+    {
+        if (string.IsNullOrWhiteSpace(fn.AgentId)) return int.MaxValue;
+        var idx = stateContainer.agentList.FindIndex(a => a.IDNr == fn.AgentId);
+        return idx >= 0 ? idx : int.MaxValue;
+    }
+
+    private int GetLevelSortIndex(Function fn)
+    {
+        if (string.IsNullOrWhiteSpace(fn.LevelId)) return int.MaxValue;
+        var ordered = stateContainer.GetOrderedLevels();
+        var idx = ordered.FindIndex(l => l.IDNr == fn.LevelId);
+        return idx >= 0 ? idx : int.MaxValue;
+    }
 
     //public async Task UpdateState()
     //{
@@ -287,12 +343,35 @@
         }
         refreshParent.InvokeAsync();
     }
+    private void selectAgent(string agentId)
+    {
+        stateContainer.beginMultiSelect();
+        foreach (var function in stateContainer.functionList.FindAll(fn => fn.AgentId == agentId))
+        {
+            stateContainer.selectedMulti.Add(function.IDNr);
+        }
+        refreshParent.InvokeAsync();
+    }
+    private void selectLevel(string levelId)
+    {
+        stateContainer.beginMultiSelect();
+        foreach (var function in stateContainer.functionList.FindAll(fn => fn.LevelId == levelId))
+        {
+            stateContainer.selectedMulti.Add(function.IDNr);
+        }
+        refreshParent.InvokeAsync();
+    }
+    private static string EscapeCsv(string? value) => (value ?? "").Replace("\"", "\"\"");
     private async void saveSpreadsheet()
     {
         string saveCsv = "IDNr,IDName";
         if (stateContainer.showProperties)
         {
             saveCsv += $",FunctionType,{@Loc["COLOUR"]},{@Loc["FN_ORPHAN"]},{@Loc["FN_INPUT"]}";
+        }
+        if (stateContainer.showAgentsLevels)
+        {
+            saveCsv += ",Agent,Level";
         }
         if (stateContainer.showAspects)
         {
@@ -311,10 +390,16 @@
         }
         foreach (var fn in FilteredFunctions)
         {
-            saveCsv += $"\n{fn.IDNr},\"{fn.IDName}\"";
+            saveCsv += $"\n{fn.IDNr},\"{EscapeCsv(fn.IDName)}\"";
             if (stateContainer.showProperties)
             {
                 saveCsv += $",{fn.FunctionType},{returnColor(fn.fnColorValue, true)},{Convert.ToString(fn.orphans, 2)},{fn.isInput}";
+            }
+            if (stateContainer.showAgentsLevels)
+            {
+                var agentName = ResolveAgent(fn.AgentId)?.Name ?? "";
+                var levelName = ResolveLevel(fn.LevelId)?.Name ?? "";
+                saveCsv += $",\"{EscapeCsv(agentName)}\",\"{EscapeCsv(levelName)}\"";
             }
             if (stateContainer.showAspects)
             {

@@ -28,6 +28,22 @@
                                 <td style="width:20%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@Loc["DESCRIPTION"]</td>
                                 <td style="width:80%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@fn.Description</td>
                             </tr>
+                            @if (stateContainer.agentList.Count > 0 || !string.IsNullOrWhiteSpace(fn.AgentId))
+                            {
+                                var fnAgent = stateContainer.agentList.Find(a => a.IDNr == fn.AgentId);
+                                <tr>
+                                    <td style="width:20%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">Agent</td>
+                                    <td style="width:80%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@(fnAgent is null ? "" : string.IsNullOrWhiteSpace(fnAgent.AgentType) ? fnAgent.Name : $"{fnAgent.Name} ({fnAgent.AgentType})")</td>
+                                </tr>
+                            }
+                            @if (stateContainer.levelList.Count > 0 || !string.IsNullOrWhiteSpace(fn.LevelId))
+                            {
+                                var fnLevel = stateContainer.levelList.Find(l => l.IDNr == fn.LevelId);
+                                <tr>
+                                    <td style="width:20%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">Level</td>
+                                    <td style="width:80%;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@(fnLevel is null ? "" : $"{fnLevel.Name} (Hierarchy {fnLevel.Hierarchy})")</td>
+                                </tr>
+                            }
                             <tr>
                                 <td style="width:20%;background-color:lightgrey;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@Loc["S_ASPECTS"]</td>
                                 <td style="width:80%;background-color:lightgrey;padding:0.25rem;border-top:thin solid lightgrey;border-right:thin solid lightgrey">@Loc["ASPECT_LABEL"]</td>

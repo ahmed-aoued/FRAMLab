@@ -14,13 +14,26 @@
         @* Phones: the editing panel slides in over the canvas *@
         <MudIconButton Icon="@(stateContainer.phonePanelOpen ? Icons.Material.Filled.Close : Icons.Material.Filled.Menu)" Size="Size.Medium"
                        Class="ab-show-sm" OnClick="TogglePhonePanel" aria-label="@L("FUNCTION", "Function")" />
-        @* Brand and the open model's name; the dot marks unsaved changes *@
+        @* Brand and the open model's editable name; the dot marks unsaved changes *@
         <div class="ab-brand" title="@FileTitle">
             <svg class="ab-logo" viewBox="0 0 100 100" aria-hidden="true">
                 <path d="M 8 50 L 29 13.6 L 71 13.6 L 92 50 L 71 86.4 L 29 86.4 Z" />
             </svg>
             <span class="ab-app">FRAMLab</span>
-            <span class="ab-file">@FileTitle</span>
+            <span class="ab-file">
+                <input type="text"
+                       class="ab-file-input"
+                       aria-label="@L("PROJECT_NAME", "Project name")"
+                       title="@L("RENAME_PROJECT_HINT", "Click to rename project")"
+                       placeholder="@L("UNTITLED", "Untitled model")"
+                       value="@EditableFileName"
+                       disabled="@(!stateContainer.fileLoaded)"
+                       @oninput="OnFileNameInput"
+                       @onchange="CommitFileName"
+                       @onkeydown="OnFileNameKeyDown"
+                       @onkeydown:stopPropagation="true"
+                       @onkeyup:stopPropagation="true" />
+            </span>
             @if (stateContainer.isDirty)
             {
                 <span class="ab-dirty" title="@L("UNSAVED", "Unsaved changes")"></span>
@@ -152,9 +165,62 @@
         return value.ResourceNotFound ? fallback : value.Value;
     }
 
-    private string FileTitle => !stateContainer.fileLoaded || string.IsNullOrEmpty(stateContainer.fileName) || stateContainer.fileName == "FMV_new.xfmv"
+    private string? _editingFileName;
+    private bool _cancelNextCommit;
+
+    private bool IsDefaultUntitled => !stateContainer.fileLoaded || string.IsNullOrEmpty(stateContainer.fileName) || stateContainer.fileName == "FMV_new.xfmv";
+
+    private string FileTitle => IsDefaultUntitled
         ? L("UNTITLED", "Untitled model")
         : Path.GetFileNameWithoutExtension(stateContainer.fileName);
+
+    private string EditableFileName => _editingFileName ?? (IsDefaultUntitled ? "" : Path.GetFileNameWithoutExtension(stateContainer.fileName));
+
+    private void OnFileNameInput(ChangeEventArgs e)
+    {
+        _cancelNextCommit = false;
+        _editingFileName = e.Value?.ToString() ?? "";
+    }
+
+    private async Task CommitFileName(ChangeEventArgs e)
+    {
+        if (_cancelNextCommit)
+        {
+            _cancelNextCommit = false;
+            _editingFileName = null;
+            return;
+        }
+        await ApplyProjectName(_editingFileName ?? e.Value?.ToString());
+    }
+
+    private async Task OnFileNameKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            _cancelNextCommit = false;
+            await ApplyProjectName(_editingFileName ?? EditableFileName);
+            try { await JSRuntime.InvokeVoidAsync("focusInput", "mainWindow"); } catch { }
+        }
+        else if (e.Key == "Escape")
+        {
+            _cancelNextCommit = true;
+            _editingFileName = null;
+            try { await JSRuntime.InvokeVoidAsync("focusInput", "mainWindow"); } catch { }
+        }
+    }
+
+    private async Task ApplyProjectName(string? rawName)
+    {
+        _editingFileName = null;
+        if (!stateContainer.fileLoaded) return;
+        var previous = stateContainer.fileName;
+        stateContainer.RenameProject(rawName);
+        if (!string.Equals(previous, stateContainer.fileName, StringComparison.Ordinal))
+        {
+            try { await localStorage.SetItemAsync("backupFileName", stateContainer.fileName); } catch { }
+            await refreshParent.InvokeAsync();
+        }
+    }
 
     // Toggle state derived from StateContainer (kept in sync on each render).
     private bool _labelsOn => stateContainer.aspectLabelsDisplay != "none";

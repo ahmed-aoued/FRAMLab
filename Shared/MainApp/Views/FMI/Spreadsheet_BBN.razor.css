@@ -8,6 +8,9 @@
     ::deep thead .show-properties {
         background-color: rgb(253, 168, 112, 0.75);
     }
+    ::deep thead .show-agentslevels {
+        background-color: rgb(130, 210, 210, 0.75);
+    }
     ::deep thead .show-aspects {
         background-color: rgb(154, 224, 140, 0.75);
     }
@@ -118,6 +121,12 @@ label {
     }
 .show-properties {
     background: rgb(253, 168, 112, 0.75);
+    font-size: smaller;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.show-agentslevels {
+    background: rgb(130, 210, 210, 0.75);
     font-size: smaller;
     margin-top: 2px;
     white-space: nowrap;

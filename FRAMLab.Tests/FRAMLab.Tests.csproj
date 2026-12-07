@@ -27,6 +27,17 @@
     <Compile Include="..\Shared\MainApp\Models\Function.cs" Link="Engine\Models\Function.cs" />
     <Compile Include="..\Shared\MainApp\Models\Coupling.cs" Link="Engine\Models\Coupling.cs" />
     <Compile Include="..\Shared\MainApp\Models\Aspect.cs" Link="Engine\Models\Aspect.cs" />
+    <Compile Include="..\Shared\MainApp\Models\Agents.cs" Link="Engine\Models\Agents.cs" />
+    <Compile Include="..\Shared\MainApp\Models\Level.cs" Link="Engine\Models\Level.cs" />
+    <Compile Include="..\Shared\MainApp\Models\LayoutModels.cs" Link="Engine\Models\LayoutModels.cs" />
+    <Compile Include="..\Shared\MainApp\Models\StateContainer.cs" Link="Engine\Models\StateContainer.cs" />
+    <Compile Include="..\Shared\MainApp\Services\AgentLevelService.cs" Link="Engine\Services\AgentLevelService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\UndoService.cs" Link="Engine\Services\UndoService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\IUndoService.cs" Link="Engine\Services\IUndoService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\ProjectDocumentService.cs" Link="Engine\Services\ProjectDocumentService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\IProjectDocumentService.cs" Link="Engine\Services\IProjectDocumentService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\FMIDisplayConfigService.cs" Link="Engine\Services\FMIDisplayConfigService.cs" />
+    <Compile Include="..\Shared\MainApp\Services\IFMIDisplayConfigService.cs" Link="Engine\Services\IFMIDisplayConfigService.cs" />
     <Compile Include="..\Shared\MainApp\Services\FmiInterpreter.cs" Link="Engine\Services\FmiInterpreter.cs" />
     <Compile Include="..\Shared\MainApp\Services\IFmiInterpreter.cs" Link="Engine\Services\IFmiInterpreter.cs" />
     <Compile Include="..\Shared\MainApp\Services\ExpressionEvaluator.cs" Link="Engine\Services\ExpressionEvaluator.cs" />

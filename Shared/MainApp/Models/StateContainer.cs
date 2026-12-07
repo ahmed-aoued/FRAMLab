@@ -44,6 +44,7 @@ namespace FRAMLab.Shared
         public bool showAspects = false;
         public bool showFMIProfile = false;
         public bool showMetadata = false;
+        public bool showAgentsLevels = true;
         public string rightPanel { get; set; } = "";
         public string activeMode = "Basic";
         public bool showMetaDetail = false; //If false, this hides the -active and -equation columns in the Metadata table view - This data is now displayed in the Tooltip, so keep false
@@ -229,6 +230,33 @@ namespace FRAMLab.Shared
         public bool showFMIDisplaySetup { get; set; } = false;
         public string fmiMessage { get; set; } = "";
         public string fileName { get; set; } = "FMV_new.xfmv";
+        private static readonly char[] InvalidProjectNameChars = Path.GetInvalidFileNameChars()
+            .Concat(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' })
+            .Distinct()
+            .ToArray();
+
+        public static string NormalizeProjectFileName(string? rawName)
+        {
+            if (string.IsNullOrWhiteSpace(rawName))
+            {
+                return "FMV_new.xfmv";
+            }
+            var trimmed = rawName.Trim();
+            if (trimmed.EndsWith(".xfmv", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 5).Trim();
+            }
+            var cleanedChars = trimmed
+                .Select(ch => Array.IndexOf(InvalidProjectNameChars, ch) >= 0 ? '_' : ch)
+                .ToArray();
+            var cleaned = new string(cleanedChars).Trim().Trim('.');
+            return string.IsNullOrWhiteSpace(cleaned) ? "FMV_new.xfmv" : $"{cleaned}.xfmv";
+        }
+
+        public void RenameProject(string? rawName)
+        {
+            fileName = NormalizeProjectFileName(rawName);
+        }
         public bool fileLoaded { get; set; } = false;
         /// <summary>Set when a model was opened or the layout switched; the page fits it to the window after the next render.</summary>
         public bool fitPending { get; set; } = false;
@@ -728,7 +756,67 @@ namespace FRAMLab.Shared
             agentsRoot.AppendChild(node);
             var agent = new Agent(node);
             agentList.Add(agent);
+            agentLevelService.RefreshAgentsLevelsLayout();
             return agent;
+        }
+
+        public void RenameAgent(Agent agent, string newName)
+        {
+            var trimmed = newName?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(trimmed) || agent.Name == trimmed) return;
+            updateUndo();
+            agent.Name = trimmed;
+            var node = projectData_Undo[0]?.SelectSingleNode($"//FM/Agents/Agent[IDNr=\"{agent.IDNr}\"]");
+            if (node is not null)
+            {
+                var nameNode = node.SelectSingleNode("Name");
+                if (nameNode is null)
+                {
+                    AppendChildElement(node, "Name", trimmed);
+                }
+                else
+                {
+                    nameNode.InnerText = trimmed;
+                }
+            }
+            agentLevelService.RefreshAgentsLevelsLayout();
+        }
+
+        public void ReorderAgents(string sourceAgentId, string targetAgentId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceAgentId) || string.IsNullOrWhiteSpace(targetAgentId) || sourceAgentId == targetAgentId)
+            {
+                return;
+            }
+            var sourceIndex = agentList.FindIndex(a => a.IDNr == sourceAgentId);
+            var targetIndex = agentList.FindIndex(a => a.IDNr == targetAgentId);
+            if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
+
+            updateUndo();
+            var moved = agentList[sourceIndex];
+            agentList.RemoveAt(sourceIndex);
+            agentList.Insert(targetIndex, moved);
+            SyncAgentOrderToXml();
+            agentLevelService.RefreshAgentsLevelsLayout();
+        }
+
+        private void SyncAgentOrderToXml()
+        {
+            var agentsRoot = projectData_Undo[0]?.SelectSingleNode("//FM/Agents");
+            if (agentsRoot is null) return;
+            var nodesById = new Dictionary<string, XmlNode>();
+            foreach (XmlNode child in agentsRoot.SelectNodes("Agent")!)
+            {
+                var id = child.SelectSingleNode("IDNr")?.InnerText ?? "";
+                if (!string.IsNullOrEmpty(id)) nodesById[id] = child;
+            }
+            foreach (var agent in agentList)
+            {
+                if (nodesById.TryGetValue(agent.IDNr, out var node))
+                {
+                    agentsRoot.AppendChild(node);
+                }
+            }
         }
 
         public void UpdateAgentColor(Agent agent, string color)
@@ -736,16 +824,19 @@ namespace FRAMLab.Shared
             updateUndo();
             agent.Color = color;
             var node = projectData_Undo[0].SelectSingleNode($"//FM/Agents/Agent[IDNr=\"{agent.IDNr}\"]");
-            if (node is null) return;
-            var colorNode = node.SelectSingleNode("Color");
-            if (colorNode is null)
+            if (node is not null)
             {
-                AppendChildElement(node, "Color", color);
+                var colorNode = node.SelectSingleNode("Color");
+                if (colorNode is null)
+                {
+                    AppendChildElement(node, "Color", color);
+                }
+                else
+                {
+                    colorNode.InnerText = color;
+                }
             }
-            else
-            {
-                colorNode.InnerText = color;
-            }
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         public void RemoveAgent(string agentId)
@@ -760,6 +851,7 @@ namespace FRAMLab.Shared
                 fn.AgentId = "";
                 SyncFunctionAttribute(fn, "agentId", "");
             }
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         public void AssignAgentToFunction(Function function, string agentId)
@@ -767,6 +859,7 @@ namespace FRAMLab.Shared
             updateUndo();
             function.AgentId = agentId;
             SyncFunctionAttribute(function, "agentId", agentId);
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         public void ClearAgentFromFunction(Function function)
@@ -774,6 +867,7 @@ namespace FRAMLab.Shared
             updateUndo();
             function.AgentId = "";
             SyncFunctionAttribute(function, "agentId", "");
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         // ── Levels ─────────────────────────────────────────────
@@ -785,6 +879,16 @@ namespace FRAMLab.Shared
                 projectData_Undo[0].SelectSingleNode("//FM")!.AppendChild(root);
             }
             return root;
+        }
+
+        public List<Level> GetOrderedLevels()
+        {
+            return levelList
+                .Select((level, index) => (level, index))
+                .OrderBy(item => item.level.Hierarchy)
+                .ThenBy(item => item.index)
+                .Select(item => item.level)
+                .ToList();
         }
 
         public Level CreateLevel(string name, int hierarchy = 0, string color = "")
@@ -805,7 +909,81 @@ namespace FRAMLab.Shared
             levelsRoot.AppendChild(node);
             var level = new Level(node);
             levelList.Add(level);
+            agentLevelService.RefreshAgentsLevelsLayout();
             return level;
+        }
+
+        public void RenameLevel(Level level, string newName)
+        {
+            var trimmed = newName?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(trimmed) || level.Name == trimmed) return;
+            updateUndo();
+            level.Name = trimmed;
+            var node = projectData_Undo[0]?.SelectSingleNode($"//FM/Levels/Level[IDNr=\"{level.IDNr}\"]");
+            if (node is not null)
+            {
+                var nameNode = node.SelectSingleNode("Name");
+                if (nameNode is null)
+                {
+                    AppendChildElement(node, "Name", trimmed);
+                }
+                else
+                {
+                    nameNode.InnerText = trimmed;
+                }
+            }
+            agentLevelService.RefreshAgentsLevelsLayout();
+        }
+
+        public void ReorderLevels(string sourceLevelId, string targetLevelId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceLevelId) || string.IsNullOrWhiteSpace(targetLevelId) || sourceLevelId == targetLevelId)
+            {
+                return;
+            }
+            var ordered = GetOrderedLevels();
+            var sourceIndex = ordered.FindIndex(l => l.IDNr == sourceLevelId);
+            var targetIndex = ordered.FindIndex(l => l.IDNr == targetLevelId);
+            if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
+
+            updateUndo();
+            var moved = ordered[sourceIndex];
+            ordered.RemoveAt(sourceIndex);
+            ordered.Insert(targetIndex, moved);
+
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                ordered[i].Hierarchy = i;
+            }
+            levelList = ordered;
+            SyncLevelOrderToXml();
+            agentLevelService.RefreshAgentsLevelsLayout();
+        }
+
+        private void SyncLevelOrderToXml()
+        {
+            var levelsRoot = projectData_Undo[0]?.SelectSingleNode("//FM/Levels");
+            if (levelsRoot is null) return;
+            var nodesById = new Dictionary<string, XmlNode>();
+            foreach (XmlNode child in levelsRoot.SelectNodes("Level")!)
+            {
+                var id = child.SelectSingleNode("IDNr")?.InnerText ?? "";
+                if (!string.IsNullOrEmpty(id)) nodesById[id] = child;
+            }
+            foreach (var level in levelList)
+            {
+                if (!nodesById.TryGetValue(level.IDNr, out var node)) continue;
+                var hierarchyNode = node.SelectSingleNode("Hierarchy");
+                if (hierarchyNode is null)
+                {
+                    AppendChildElement(node, "Hierarchy", level.Hierarchy.ToString());
+                }
+                else
+                {
+                    hierarchyNode.InnerText = level.Hierarchy.ToString();
+                }
+                levelsRoot.AppendChild(node);
+            }
         }
 
         public void UpdateLevelColor(Level level, string color)
@@ -813,14 +991,16 @@ namespace FRAMLab.Shared
             updateUndo();
             level.Color = color;
             var node = projectData_Undo[0].SelectSingleNode($"//FM/Levels/Level[IDNr=\"{level.IDNr}\"]");
-            if (node is null) return;
-            var colorAttribute = node.Attributes?["color"];
-            if (colorAttribute is null)
+            if (node is not null)
             {
-                colorAttribute = projectData_Undo[0].CreateAttribute("color");
-                node.Attributes!.Append(colorAttribute);
+                var colorAttribute = node.Attributes?["color"];
+                if (colorAttribute is null)
+                {
+                    colorAttribute = projectData_Undo[0].CreateAttribute("color");
+                    node.Attributes!.Append(colorAttribute);
+                }
+                colorAttribute.Value = color;
             }
-            colorAttribute.Value = color;
             agentLevelService.RefreshAgentsLevelsLayout();
         }
 
@@ -835,6 +1015,7 @@ namespace FRAMLab.Shared
                 fn.LevelId = "";
                 SyncFunctionAttribute(fn, "levelId", "");
             }
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         public void AssignLevelToFunction(Function function, string levelId)
@@ -842,6 +1023,7 @@ namespace FRAMLab.Shared
             updateUndo();
             function.LevelId = levelId;
             SyncFunctionAttribute(function, "levelId", levelId);
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
         public void ClearLevelFromFunction(Function function)
@@ -849,6 +1031,7 @@ namespace FRAMLab.Shared
             updateUndo();
             function.LevelId = "";
             SyncFunctionAttribute(function, "levelId", "");
+            agentLevelService.RefreshAgentsLevelsLayout();
         }
 
 
