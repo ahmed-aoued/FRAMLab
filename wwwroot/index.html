@@ -43,7 +43,14 @@
     <script src="OpenFile.js"></script>
     <script type="text/javascript">
         function focusInput(id) {
-            document.getElementById(id).focus();
+            const el = document.getElementById(id);
+            if (el) el.focus();
+        }
+        function triggerFileInput(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.value = "";
+            el.click();
         }
     </script>
     <script type="text/javascript">

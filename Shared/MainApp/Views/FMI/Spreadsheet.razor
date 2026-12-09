@@ -39,6 +39,16 @@
                 <a @onclick=@((e) => selectGrid(e, context.IDNr, context.IDName))>@context.IDName</a>
             </ChildContent>
         </TemplateColumn>
+        <TemplateColumn Title="@Loc["DESCRIPTION"]" Class=@($"search fn-description{ShowDescriptionFiltered()}") SortBy="@sortByDescription">
+            <ColumnOptions>
+                <div class="search-box">
+                    <input id="descriptionFilter" name="descriptionFilter" type="search" autofocus @bind="descriptionFilter" @bind:event="oninput" @onkeydown:stopPropagation placeholder=@Loc["SEARCH_CONTAINS"] />
+                </div>
+            </ColumnOptions>
+            <ChildContent>
+                <div class="fn-description-text" title="@context.Description">@context.Description</div>
+            </ChildContent>
+        </TemplateColumn>
         @if (stateContainer.showProperties)
         {
             <TemplateColumn Title="FunctionType" Class="show-properties" SortBy="@sortByFunctionType">
@@ -192,6 +202,7 @@
 @code {
     QuickGrid<Function>? thisGrid;
     string? nameFilter;
+    string? descriptionFilter;
     string? aspectFilter;
     string? agentFilter;
     string? levelFilter;
@@ -262,6 +273,9 @@
     GridSort<Function> sortByIDName = GridSort<Function>
         .ByAscending(fn => fn.IDName);
 
+    GridSort<Function> sortByDescription = GridSort<Function>
+        .ByAscending(fn => fn.Description);
+
     GridSort<Function> sortByFunctionType = GridSort<Function>
         .ByAscending(fn => fn.FunctionType);
 
@@ -274,6 +288,10 @@
             if (!string.IsNullOrEmpty(nameFilter))
             {
                 result = result!.Where(fn => fn.IDName.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase));
+            }
+            if (!string.IsNullOrEmpty(descriptionFilter))
+            {
+                result = result!.Where(fn => (fn.Description ?? "").Contains(descriptionFilter, StringComparison.CurrentCultureIgnoreCase));
             }
             if (!string.IsNullOrEmpty(aspectFilter))
             {
@@ -409,7 +427,7 @@
     private static string EscapeCsv(string? value) => (value ?? "").Replace("\"", "\"\"");
     private async void saveSpreadsheet()
     {
-        string saveCsv = "IDNr,IDName";
+        string saveCsv = "IDNr,IDName,Description";
         if (stateContainer.showProperties)
         {
             saveCsv += $",FunctionType,{@Loc["COLOUR"]},{@Loc["FN_ORPHAN"]},{@Loc["FN_INPUT"]}";
@@ -435,7 +453,7 @@
         }
         foreach (var fn in FilteredFunctions)
         {
-            saveCsv += $"\n{fn.IDNr},\"{EscapeCsv(fn.IDName)}\"";
+            saveCsv += $"\n{fn.IDNr},\"{EscapeCsv(fn.IDName)}\",\"{EscapeCsv(fn.Description)}\"";
             if (stateContainer.showProperties)
             {
                 saveCsv += $",{fn.FunctionType},{returnColor(fn.fnColorValue, true)},{Convert.ToString(fn.orphans, 2)},{fn.isInput}";
@@ -616,6 +634,7 @@
             return " show-selected";
         }
     }
+    private string ShowDescriptionFiltered() => String.IsNullOrEmpty(descriptionFilter) ? "" : " show-selected";
     private string ShowAgentFiltered() => String.IsNullOrEmpty(agentFilter) ? "" : " show-selected";
     private string ShowLevelFiltered() => String.IsNullOrEmpty(levelFilter) ? "" : " show-selected";
     IQueryable<DataRow> MetaData

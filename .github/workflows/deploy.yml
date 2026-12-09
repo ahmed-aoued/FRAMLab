@@ -51,8 +51,10 @@ jobs:
       - name: Publish
         run: dotnet publish FRAMLab.csproj --configuration Release --no-build -o publish
 
-      - name: Add .nojekyll
-        run: touch publish/wwwroot/.nojekyll
+      - name: Add .nojekyll and SPA 404 fallback
+        run: |
+          touch publish/wwwroot/.nojekyll
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

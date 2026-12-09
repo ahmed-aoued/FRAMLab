@@ -130,15 +130,7 @@
             <MudMenuItem OnClick="ToggleAgentsLevelsView" Class="ab-menu-sm" Icon="@Icons.Material.Outlined.GridView">@L("AGENTS_LEVELS_VIEW", "Agents & Levels view")</MudMenuItem>
             <MudMenuItem OnClick="ToggleAgentsLevelsPanel" Class="ab-menu-sm" Icon="@Icons.Material.Outlined.Groups">@L("MANAGE_AGENTS_LEVELS", "Manage agents and levels")</MudMenuItem>
             <MudDivider Class="ab-menu-md" />
-            <MudMenuItem>
-                <div class="mud-menu-item-file">
-                    <InputFile id="importSelectionBtn" OnChange="OnSelectionImport" single accept=".sxfmv" class="file-input-overlay" />
-                    <div class="d-flex align-center" style="gap:8px;">
-                        <MudIcon Icon="@Icons.Material.Filled.FileUpload" Size="Size.Small" />
-                        <span>@L("IMPORT_SELECTION", "Import selection (.sxfmv)")</span>
-                    </div>
-                </div>
-            </MudMenuItem>
+            <MudMenuItem OnClick="TriggerSelectionImport" Icon="@Icons.Material.Filled.FileUpload">@L("IMPORT_SELECTION", "Import selection (.sxfmv)")</MudMenuItem>
             <MudMenuItem OnClick="OnSelectionExport" Icon="@Icons.Material.Filled.FileDownload">@L("EXPORT_SELECTION", "Export selection (.sxfmv)")</MudMenuItem>
             <MudDivider />
             <MudMenuItem OnClick="OnImageSave" Icon="@Icons.Material.Outlined.Image">@Loc["IMAGE_TOOLTIP"]</MudMenuItem>
@@ -147,6 +139,8 @@
             <MudMenuItem OnClick="Recover" Icon="@Icons.Material.Filled.Restore">@Loc["RELOAD"]</MudMenuItem>
             <MudMenuItem OnClick="ShowInfo" Icon="@Icons.Material.Outlined.Info">@Loc["INFO_TOOLTIP"]</MudMenuItem>
         </MudMenu>
+        @* Mounted outside MudMenu so closing the menu when the file picker opens never unmounts InputFile *@
+        <InputFile id="importSelectionBtn" OnChange="OnSelectionImport" accept=".sxfmv" style="display:none" />
     </div>
 </MudAppBar>
 
@@ -288,6 +282,7 @@
         if (!stateContainer.fileLoaded)
         {
             stateContainer.debugOutput = "Open a project before exporting a selection.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
@@ -295,6 +290,7 @@
         if (selectedIds.Count == 0)
         {
             stateContainer.debugOutput = "Select at least one function to export.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
@@ -314,20 +310,44 @@
         );
     }
 
+    private async Task TriggerSelectionImport()
+    {
+        if (!stateContainer.fileLoaded)
+        {
+            stateContainer.debugOutput = "Open a project before importing a selection.";
+            await refreshParent.InvokeAsync();
+            return;
+        }
+        await JSRuntime.InvokeVoidAsync("triggerFileInput", "importSelectionBtn");
+    }
+
     public async Task OnSelectionImport(InputFileChangeEventArgs e)
     {
         if (!stateContainer.fileLoaded)
         {
             stateContainer.debugOutput = "Open a project before importing a selection.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
-        var buffer = new byte[e.File.Size];
-        await e.File.OpenReadStream(1050000).ReadAsync(buffer);
-        var content = Encoding.UTF8.GetString(buffer);
+        string content;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(10 * 1024 * 1024);
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            content = await reader.ReadToEndAsync();
+        }
+        catch (Exception ex)
+        {
+            stateContainer.debugOutput = $"Could not read selection file: {ex.Message}";
+            await refreshParent.InvokeAsync();
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(content))
         {
             stateContainer.debugOutput = "Selection file was empty.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
@@ -339,6 +359,7 @@
         catch
         {
             stateContainer.debugOutput = "Selection file could not be parsed.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
@@ -346,6 +367,7 @@
         if (importedCount == 0)
         {
             stateContainer.debugOutput = "No functions found to import.";
+            await refreshParent.InvokeAsync();
             return;
         }
 
@@ -354,8 +376,8 @@
         {
             agentLevelService.RefreshLayoutIfChanged();
         }
-        await refreshParent.InvokeAsync();
         stateContainer.debugOutput = $"Imported {importedCount} functions.";
+        await refreshParent.InvokeAsync();
     }
     public async void OnImageSave()
     {

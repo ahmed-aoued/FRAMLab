@@ -3,7 +3,11 @@
 // (Monarch tokenizer) so highlighting can grow with the language.
 (function () {
     // Monaco is bundled locally under wwwroot/lib/monaco (see plan: offline/PWA support).
-    const MONACO_BASE = "lib/monaco";
+    // Resolve against document.baseURI so nested routes (e.g. /FRAMLab/scripteditor/0)
+    // still load Monaco from <base href>/lib/monaco/vs.
+    function getMonacoBase() {
+        return new URL("lib/monaco", document.baseURI).href.replace(/\/$/, "");
+    }
     let loadPromise = null;
     let stRegistered = false;
     const editors = new Map();
@@ -136,10 +140,11 @@
         if (loadPromise) return loadPromise;
 
         loadPromise = new Promise((resolve, reject) => {
+            const monacoBase = getMonacoBase();
             const loader = document.createElement("script");
-            loader.src = MONACO_BASE + "/vs/loader.js";
+            loader.src = monacoBase + "/vs/loader.js";
             loader.onload = () => {
-                window.require.config({ paths: { vs: MONACO_BASE + "/vs" } });
+                window.require.config({ paths: { vs: monacoBase + "/vs" } });
                 window.require(["vs/editor/editor.main"], () => {
                     try {
                         registerSTLanguage();
@@ -265,7 +270,8 @@
                 if (/\bElectron\//.test(ua) || /\bCode\//.test(ua)) {
                     return false;
                 }
-                const win = window.open(url, "_blank");
+                const targetUrl = new URL(url, document.baseURI).href;
+                const win = window.open(targetUrl, "_blank");
                 if (!win) {
                     return false;
                 }
@@ -275,6 +281,12 @@
                 console.error("[FRAMLab] Could not open the Script IDE tab.", e);
                 return false;
             }
+        },
+        // Stashes the model and opens the IDE in one synchronous JS call so browsers
+        // preserve the user-click gesture and don't block the new tab as a popup.
+        prepareAndOpen: function (xml, fnId, fileName, url) {
+            this.prepare(xml, fnId, fileName);
+            return this.open(url);
         },
         // Called by the IDE page when it was not opened as its own tab (in-place
         // fallback), where window.close() is ignored: return to the main editor.
@@ -287,7 +299,7 @@
                     if (window.history.length > 1) {
                         window.history.back();
                     } else {
-                        window.location.href = homeUrl || "/";
+                        window.location.href = homeUrl || document.baseURI || "/";
                     }
                 }
             }, 150);
@@ -350,6 +362,17 @@
         result: function () {
             try {
                 return localStorage.getItem("scriptIDE_result") || "";
+            } catch (e) {
+                console.error("[FRAMLab] Could not read the model saved by the Script IDE tab (localStorage).", e);
+                return "";
+            }
+        },
+        // Reads and clears the saved model so returning from an in-place Script IDE applies it once.
+        takeResult: function () {
+            try {
+                const xml = localStorage.getItem("scriptIDE_result") || "";
+                if (xml) localStorage.removeItem("scriptIDE_result");
+                return xml;
             } catch (e) {
                 console.error("[FRAMLab] Could not read the model saved by the Script IDE tab (localStorage).", e);
                 return "";

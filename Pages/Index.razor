@@ -266,7 +266,7 @@
     [JSInvokable]
     public async Task OnScriptSavedFromTab()
     {
-        var xml = await JSRuntime.InvokeAsync<string>("ScriptSync.result");
+        var xml = await JSRuntime.InvokeAsync<string>("ScriptSync.takeResult");
         if (string.IsNullOrEmpty(xml)) return;
         try
         {
@@ -299,6 +299,8 @@
             {
                 stateContainer.selectedFn = "-1";
                 await Restore();
+                // Apply any pending save written when returning from an in-place Script IDE session.
+                await OnScriptSavedFromTab();
             }
         }
         else

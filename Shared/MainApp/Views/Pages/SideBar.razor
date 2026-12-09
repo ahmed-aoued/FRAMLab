@@ -266,25 +266,30 @@
             stateContainer.projectData_Undo[0].OuterXml, stateContainer.selectedFn, stateContainer.fileName);
     }
 
-    // Opens the Script IDE. Prefers a new tab, but if the environment blocks popups
-    // (VS Code's embedded browser, PWAs, strict popup blockers) it navigates in place
-    // so the button always has a visible effect.
+    // Opens the Script IDE. Stashes the model and calls window.open in one synchronous
+    // JS call so popup blockers preserve the click gesture; falls back to in-place navigation.
     private async Task OpenScriptIDE()
     {
-        if (stateContainer.selectedFn == "-1")
+        if (stateContainer.selectedFn == "-1"
+            || stateContainer.projectData_Undo is not { Length: > 0 }
+            || stateContainer.projectData_Undo[0] is null)
         {
             return;
         }
-        await PrepareScriptIDE();
 
         var opened = false;
         try
         {
-            opened = await JSRuntime.InvokeAsync<bool>("ScriptSync.open", ScriptEditorUrl);
+            opened = await JSRuntime.InvokeAsync<bool>("ScriptSync.prepareAndOpen",
+                stateContainer.projectData_Undo[0].OuterXml,
+                stateContainer.selectedFn,
+                stateContainer.fileName,
+                ScriptEditorUrl);
         }
         catch (Exception)
         {
-            // JS interop unavailable - fall through to in-place navigation.
+            // JS interop unavailable - try stashing separately and fall through to in-place navigation.
+            try { await PrepareScriptIDE(); } catch (Exception) { }
         }
 
         if (!opened)

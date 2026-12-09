@@ -37,6 +37,7 @@
                 <a @onclick=@((e) => selectGrid(e, context.IDNr, context.IDName))>@context.IDName</a>
             </ChildContent>
         </TemplateColumn>
+        <PropertyColumn Title="@Loc["DESCRIPTION"]" Property="@(fn => fn.Description)" Sortable="true" />
         @if (stateContainer.showProperties)
         {
             <TemplateColumn Title="FunctionType" Class="show-properties" SortBy="@sortByFunctionType">
@@ -364,7 +365,7 @@
     private static string EscapeCsv(string? value) => (value ?? "").Replace("\"", "\"\"");
     private async void saveSpreadsheet()
     {
-        string saveCsv = "IDNr,IDName";
+        string saveCsv = "IDNr,IDName,Description";
         if (stateContainer.showProperties)
         {
             saveCsv += $",FunctionType,{@Loc["COLOUR"]},{@Loc["FN_ORPHAN"]},{@Loc["FN_INPUT"]}";
@@ -390,7 +391,7 @@
         }
         foreach (var fn in FilteredFunctions)
         {
-            saveCsv += $"\n{fn.IDNr},\"{EscapeCsv(fn.IDName)}\"";
+            saveCsv += $"\n{fn.IDNr},\"{EscapeCsv(fn.IDName)}\",\"{EscapeCsv(fn.Description)}\"";
             if (stateContainer.showProperties)
             {
                 saveCsv += $",{fn.FunctionType},{returnColor(fn.fnColorValue, true)},{Convert.ToString(fn.orphans, 2)},{fn.isInput}";

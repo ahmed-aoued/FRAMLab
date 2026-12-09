@@ -109,7 +109,18 @@ namespace FRAMLab.Shared.MainApp.Services
         public void SetFunctionDescription(StateContainer stateContainer, string description)
         {
             stateContainer.updateUndo();
-            stateContainer.projectData_Undo[0].SelectSingleNode($"//FM/Functions/Function[IDNr={stateContainer.selectedFn}]/Description")!.InnerText = description;
+            var doc = stateContainer.projectData_Undo[0];
+            var fnNode = doc.SelectSingleNode($"//FM/Functions/Function[IDNr={stateContainer.selectedFn}]");
+            if (fnNode is not null)
+            {
+                var descNode = fnNode.SelectSingleNode("Description");
+                if (descNode is null)
+                {
+                    descNode = doc.CreateElement("Description");
+                    fnNode.AppendChild(descNode);
+                }
+                descNode.InnerText = description;
+            }
             if (stateContainer.selectedFunction is not null)
             {
                 stateContainer.selectedFunction.Description = description;

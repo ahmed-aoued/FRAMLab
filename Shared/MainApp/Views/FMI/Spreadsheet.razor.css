@@ -30,6 +30,15 @@
 ::deep thead .fn-idname {
     min-width: 15rem;
 }
+::deep thead .fn-description {
+    min-width: 14rem;
+}
+.fn-description-text {
+    max-width: 24rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 0.15rem 0;
+}
 ::deep thead .fn-idnameM {
     min-width: 10rem;
 }
